@@ -1,0 +1,54 @@
+from supabase import AsyncClient, acreate_client
+from supabase.lib.client_options import AsyncClientOptions
+
+from core.config import settings
+
+_service_role_client: AsyncClient | None = None
+
+
+def _server_client_options(
+    access_token: str | None = None,
+) -> AsyncClientOptions:
+    """Build server-side client options, optionally injecting a Bearer token."""
+    headers: dict[str, str] = {}
+    if access_token is not None:
+        headers["Authorization"] = f"Bearer {access_token}"
+
+    return AsyncClientOptions(
+        headers=headers,
+        auto_refresh_token=False,
+        persist_session=False,
+    )
+
+
+def _normalize_access_token(access_token: str) -> str:
+    """Strip a leading 'Bearer ' prefix from the access token."""
+    prefix = "Bearer "
+    if access_token.startswith(prefix):
+        return access_token.removeprefix(prefix)
+    return access_token
+
+
+async def get_service_role_client() -> AsyncClient:
+    """Return a shared client that bypasses RLS — backend-only privileged access."""
+    global _service_role_client
+
+    if _service_role_client is None:
+        _service_role_client = await acreate_client(
+            settings.SUPABASE_URL,
+            settings.SUPABASE_SERVICE_ROLE_KEY,
+            options=_server_client_options(),
+        )
+
+    return _service_role_client
+
+
+async def create_user_client(access_token: str) -> AsyncClient:
+    """Return a request-scoped client that enforces RLS for the authenticated user."""
+    return await acreate_client(
+        settings.SUPABASE_URL,
+        settings.SUPABASE_ANON_KEY,
+        options=_server_client_options(
+            access_token=_normalize_access_token(access_token),
+        ),
+    )
