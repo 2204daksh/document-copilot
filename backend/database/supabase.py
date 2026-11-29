@@ -1,3 +1,6 @@
+from typing import Annotated
+
+from fastapi import Depends
 from supabase import AsyncClient, acreate_client
 from supabase.lib.client_options import AsyncClientOptions
 
@@ -41,6 +44,11 @@ async def get_service_role_client() -> AsyncClient:
         )
 
     return _service_role_client
+
+
+SupabaseServiceRoleClient = Annotated[
+    AsyncClient, Depends(get_service_role_client)
+]
 
 
 async def create_user_client(access_token: str) -> AsyncClient:
