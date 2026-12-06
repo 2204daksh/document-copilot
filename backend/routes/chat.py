@@ -1,5 +1,3 @@
-"""Chat threads + streaming chat router."""
-
 import uuid
 
 from fastapi import APIRouter, Depends, status
@@ -25,7 +23,6 @@ router = APIRouter(
 
 
 def _raise_if_error(error_response: ErrorResponse) -> None:
-    """Route maps a service ErrorResponse to a raised AppError (FastAPI handler renders it)."""
     raise AppError(error_response.enum_message, error_response.error_code)
 
 
@@ -93,15 +90,14 @@ async def delete_chat_thread(thread_id: uuid.UUID) -> None:
 
 @router.post("/stream", response_model=None)
 async def stream_chat(body: StreamChatRequest) -> StreamingResponse:
-    # validate ownership BEFORE streaming starts
     thread_or_error = await chat_service.get_owned_thread(body.thread_id)
     if isinstance(thread_or_error, ErrorResponse):
         _raise_if_error(thread_or_error)
 
     async def event_generator():
-        async for streamed_chunk in chat_service.stream_stubbed_chat_turn(
+        async for reply_segment in chat_service.run_placeholder_chat_turn(
             body.thread_id, body.messages
         ):
-            yield streamed_chunk
+            yield reply_segment
 
     return StreamingResponse(event_generator(), media_type="text/plain")

@@ -27,6 +27,7 @@ line-length = 80
 
 [dependency-groups]
 dev = [
+    "docling==2.154.0",
     "ipykernel==7.4.0",
     "pytest==9.2.0",
     "ruff==0.17.6",

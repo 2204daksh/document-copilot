@@ -1,5 +1,3 @@
-"""Data access for chat_threads + chat_messages via Supabase async client."""
-
 import uuid
 from typing import Any
 
@@ -9,9 +7,6 @@ from domain.enums import MessageRole
 
 CHAT_THREADS_TABLE = "chat_threads"
 CHAT_MESSAGES_TABLE = "chat_messages"
-
-
-# --- chat_threads ---
 
 
 async def find_thread_by_id(
@@ -76,9 +71,6 @@ async def delete_thread(client: AsyncClient, thread_id: uuid.UUID) -> None:
         .match({"id": str(thread_id)})
         .execute()
     )
-
-
-# --- chat_messages ---
 
 
 async def find_messages_for_thread_ordered_by_sequence(
@@ -154,4 +146,3 @@ async def _insert_message(
     }
     result = await client.table(CHAT_MESSAGES_TABLE).insert(payload).execute()
     return (result.data or [{}])[0]
-

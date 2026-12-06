@@ -1,5 +1,3 @@
-"""Chat business logic: threads, messages, ownership, stubbed streaming (Supabase)."""
-
 import uuid
 from collections.abc import AsyncGenerator
 from typing import Any
@@ -12,19 +10,14 @@ from domain.enums import ErrorCode
 from dto.error_response import ErrorResponse
 from repo import chat as chat_repo
 
-STUB_ASSISTANT_REPLY = "Stubbed assistant reply"
+PLACEHOLDER_ASSISTANT_TEXT = "Placeholder assistant reply"
 
 
 async def _supabase() -> AsyncClient:
-    """Service-role Supabase client (shared singleton); called when needed."""
     return await get_service_role_client()
 
 
-# --- ownership ---
-
-
 async def get_owned_thread(thread_id: uuid.UUID) -> dict | ErrorResponse:
-    """Return owned thread; ErrorResponse CHAT_THREAD_NOT_FOUND; CHAT_THREAD_FORBIDDEN."""
     current_user_id = get_current_user().id
     supabase = await _supabase()
     thread = await chat_repo.find_thread_by_id(supabase, thread_id)
@@ -39,9 +32,6 @@ async def get_owned_thread(thread_id: uuid.UUID) -> dict | ErrorResponse:
             enum_message="You do not have access to this chat thread",
         )
     return thread
-
-
-# --- threads ---
 
 
 async def list_threads_for_user() -> list[dict]:
@@ -75,9 +65,6 @@ async def delete_thread(thread_id: uuid.UUID) -> ErrorResponse | None:
     return None
 
 
-# --- messages ---
-
-
 async def load_message_history(
     thread_id: uuid.UUID,
 ) -> list[dict] | ErrorResponse:
@@ -90,10 +77,7 @@ async def load_message_history(
     )
 
 
-# --- streaming stub ---
-
-
-def _extract_latest_user_text(messages: list[dict[str, Any]]) -> str:
+def extract_user_message_text(messages: list[dict[str, Any]]) -> str:
     if not messages:
         return ""
     last_message = messages[-1]
@@ -110,42 +94,42 @@ def _extract_latest_user_text(messages: list[dict[str, Any]]) -> str:
     return content if isinstance(content, str) else ""
 
 
-async def stream_stubbed_chat_turn(
+async def run_placeholder_chat_turn(
     thread_id: uuid.UUID,
     messages: list[dict[str, Any]],
 ) -> AsyncGenerator[str, None]:
-    """Validate ownership, persist user message, stream stub, persist assistant only on success."""
     owned = await get_owned_thread(thread_id)
     if isinstance(owned, ErrorResponse):
         return
 
     supabase = await _supabase()
-    user_text = _extract_latest_user_text(messages)
-    user_sequence = await chat_repo.find_next_sequence(supabase, thread_id)
+    user_message_text = extract_user_message_text(messages)
+    next_message_sequence = await chat_repo.find_next_sequence(
+        supabase, thread_id
+    )
     await chat_repo.insert_user_message(
         supabase,
         thread_id,
-        user_text,
-        [{"type": "text", "text": user_text}],
-        user_sequence,
+        user_message_text,
+        [{"type": "text", "text": user_message_text}],
+        next_message_sequence,
     )
 
-    streamed_chunks: list[str] = []
-    stub_chunks = [
-        STUB_ASSISTANT_REPLY[: len(STUB_ASSISTANT_REPLY) // 2],
-        STUB_ASSISTANT_REPLY[len(STUB_ASSISTANT_REPLY) // 2 :],
+    reply_segments: list[str] = []
+    placeholder_segments = [
+        PLACEHOLDER_ASSISTANT_TEXT[: len(PLACEHOLDER_ASSISTANT_TEXT) // 2],
+        PLACEHOLDER_ASSISTANT_TEXT[len(PLACEHOLDER_ASSISTANT_TEXT) // 2 :],
     ]
 
-    for streamed_chunk in stub_chunks:
-        streamed_chunks.append(streamed_chunk)
-        yield streamed_chunk
+    for reply_segment in placeholder_segments:
+        reply_segments.append(reply_segment)
+        yield reply_segment
 
-    # persist only after the assistant stream completes successfully
-    assistant_text = "".join(streamed_chunks)
+    assistant_reply_text = "".join(reply_segments)
     await chat_repo.insert_assistant_message(
         supabase,
         thread_id,
-        assistant_text,
-        [{"type": "text", "text": assistant_text}],
-        user_sequence + 1,
+        assistant_reply_text,
+        [{"type": "text", "text": assistant_reply_text}],
+        next_message_sequence + 1,
     )
