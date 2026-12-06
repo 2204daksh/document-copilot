@@ -1,4 +1,4 @@
-/** Thin fetch wrapper: backend base URL, automatic Supabase bearer token, timeouts, typed errors. */
+﻿/** Thin fetch wrapper: backend base URL, automatic Supabase bearer token, timeouts, typed errors. */
 import { apiBaseUrl } from "./env"
 import { supabase } from "./supabase"
 
@@ -25,17 +25,27 @@ export class ApiError extends Error {
   }
 }
 
-async function buildAuthorizationHeader(): Promise<Record<string, string>> {
+export type RequestOptions = RequestInit & {
+  timeoutMs?: number
+  accessToken?: string | null
+}
+
+async function buildAuthorizationHeader(
+  accessToken?: string | null,
+): Promise<Record<string, string>> {
+  if (accessToken) {
+    return { Authorization: `Bearer ${accessToken}` }
+  }
   const { data: sessionData } = await supabase.auth.getSession()
-  const accessToken = sessionData.session?.access_token
-  return accessToken ? { Authorization: `Bearer ${accessToken}` } : {}
+  const token = sessionData.session?.access_token
+  return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
 export async function request<T>(
   path: string,
-  requestOptions: RequestInit & { timeoutMs?: number } = {},
+  requestOptions: RequestOptions = {},
 ): Promise<T> {
-  const { timeoutMs = DEFAULT_TIMEOUT_MS, headers, ...remainingRequestOptions } =
+  const { timeoutMs = DEFAULT_TIMEOUT_MS, headers, accessToken, ...remainingRequestOptions } =
     requestOptions
 
   const abortController = new AbortController()
@@ -43,13 +53,15 @@ export async function request<T>(
 
   const requestUrl = `${apiBaseUrl.replace(/\/$/, "")}${path}`
 
+  const authHeaders = await buildAuthorizationHeader(accessToken)
+
   let response: Response
   try {
     response = await fetch(requestUrl, {
       ...remainingRequestOptions,
       headers: {
         "Content-Type": "application/json",
-        ...(await buildAuthorizationHeader()),
+        ...authHeaders,
         ...(headers ?? {}),
       },
       signal: abortController.signal,
@@ -62,7 +74,6 @@ export async function request<T>(
         isNetworkError: true,
       })
     }
-    // CORS / offline / DNS — distinguishable from HTTP error responses
     throw new ApiError("Network error", { statusCode: 0, isNetworkError: true })
   }
 

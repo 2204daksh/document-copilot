@@ -1,10 +1,12 @@
-import { BrowserRouter, Routes, Route } from "react-router-dom"
+﻿import { BrowserRouter, Routes, Route } from "react-router-dom"
 
 import { ProtectedRoute } from "@/components/ProtectedRoute"
 import { AuthProvider } from "@/lib/AuthProvider"
 import { LoginPage } from "@/pages/LoginPage"
 import { SignUpPage } from "@/pages/SignUpPage"
-import { HomePage } from "@/pages/HomePage"
+import { ChatLayout } from "@/components/ChatLayout"
+import { ChatEmptyPage } from "@/pages/chat/ChatEmptyPage"
+import { ChatThreadPage } from "@/pages/chat/ChatThreadPage"
 
 function App() {
   return (
@@ -17,10 +19,13 @@ function App() {
             path="/"
             element={
               <ProtectedRoute>
-                <HomePage />
+                <ChatLayout />
               </ProtectedRoute>
             }
-          />
+          >
+            <Route index element={<ChatEmptyPage />} />
+            <Route path="chat/:threadId" element={<ChatThreadPage />} />
+          </Route>
         </Routes>
       </AuthProvider>
     </BrowserRouter>
